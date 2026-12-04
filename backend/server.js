@@ -4,7 +4,6 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const { Server } = require('socket.io');
 
 const { connectDB, isMongoConnected } = require('./config/db');
 const store = require('./services/store');
@@ -13,7 +12,6 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const adminRoutes = require('./routes/adminRoutes');
-const { registerChatSocket } = require('./socket/chatSocket');
 
 function getAllowedOrigins() {
   const raw = (process.env.CLIENT_URL || 'http://localhost:3000').trim();
@@ -86,10 +84,12 @@ async function startServer() {
   const app = createApp();
   const server = http.createServer(app);
 
-  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:3000';
+  const { Server } = require('socket.io');
+  const { registerChatSocket } = require('./socket/chatSocket');
+  const origin = getAllowedOrigins();
   const io = new Server(server, {
     cors: {
-      origin: allowedOrigin === '*' ? true : [allowedOrigin, 'http://127.0.0.1:3000'],
+      origin,
       credentials: true,
     },
   });
