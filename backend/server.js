@@ -30,6 +30,7 @@ function getAllowedOrigins() {
 
 function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
   const origin = getAllowedOrigins();
 
   app.use(helmet());
@@ -44,6 +45,14 @@ function createApp() {
     app.use(morgan('dev'));
   }
   app.use('/api', apiLimiter);
+
+  app.get('/', (req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'AI Chatbot Backend',
+      health: '/api/health',
+    });
+  });
 
   app.get('/api/health', (req, res) => {
     const aiMode = process.env.GROQ_API_KEY

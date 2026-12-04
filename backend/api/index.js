@@ -1,3 +1,4 @@
+const express = require('express');
 const { connectDB } = require('../config/db');
 const store = require('../services/store');
 const { createApp } = require('../server');
@@ -9,17 +10,26 @@ async function ensureInitialized() {
   if (initialized) return;
   if (!initPromise) {
     initPromise = (async () => {
-      await connectDB();
-      await store.seedDefaultUsers();
-      initialized = true;
+      try {
+        await connectDB();
+        await store.seedDefaultUsers();
+        initialized = true;
+      } catch (err) {
+        initPromise = null;
+        console.error('[Vercel Init] Initialization warning:', err.message);
+      }
     })();
   }
   await initPromise;
 }
 
+const wrapper = express();
 const app = createApp();
 
-module.exports = async (req, res) => {
+wrapper.use(async (req, res, next) => {
   await ensureInitialized();
-  return app(req, res);
-};
+  next();
+});
+wrapper.use(app);
+
+module.exports = wrapper;
