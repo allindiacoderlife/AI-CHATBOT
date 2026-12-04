@@ -15,14 +15,27 @@ const chatRoutes = require('./routes/chatRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { registerChatSocket } = require('./socket/chatSocket');
 
+function getAllowedOrigins() {
+  const raw = (process.env.CLIENT_URL || 'http://localhost:3000').trim();
+  if (raw === '*') return true;
+  const list = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (list.includes('http://localhost:3000') && !list.includes('http://127.0.0.1:3000')) {
+    list.push('http://127.0.0.1:3000');
+  }
+  return list;
+}
+
 function createApp() {
   const app = express();
-  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:3000';
+  const origin = getAllowedOrigins();
 
   app.use(helmet());
   app.use(
     cors({
-      origin: allowedOrigin === '*' ? true : [allowedOrigin, 'http://127.0.0.1:3000'],
+      origin,
       credentials: true,
     })
   );

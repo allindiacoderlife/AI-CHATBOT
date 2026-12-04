@@ -114,8 +114,23 @@ npm run build:frontend
 
 ---
 
-## Deployment
+## Deployment (Vercel — Backend & Frontend)
 
-- **Frontend**: Deploy `frontend/` to **Vercel** and set `NEXT_PUBLIC_API_URL` to your deployed backend URL.
-- **Backend**: Deploy `backend/` to **Render**, **Railway**, or **AWS**, setting `CLIENT_URL`, `JWT_SECRET`, `MONGODB_URI`, and `OPENAI_API_KEY`.
-- **Database**: Use **MongoDB Atlas** for production persistence.
+Both `backend/` and `frontend/` are pre-configured for Vercel (`backend/vercel.json`, `backend/api/index.js`, `frontend/vercel.json`).
+
+### 1. Deploy Backend on Vercel
+1. Create a new Vercel project and set **Root Directory** to `backend`.
+2. Add Environment Variables in Vercel Project Settings:
+   - `MONGODB_URI` — your MongoDB Atlas connection string *(recommended for persistent storage in serverless)*
+   - `JWT_SECRET` — a strong random secret
+   - `GROQ_API_KEY` — your Groq API key
+   - `GROQ_MODEL` — `openai/gpt-oss-120b`
+   - `CLIENT_URL` — your deployed frontend URL (e.g., `https://your-chatbot-frontend.vercel.app`)
+3. Deploy and copy your backend URL (e.g., `https://your-chatbot-backend.vercel.app`).
+
+### 2. Deploy Frontend on Vercel
+1. Create a second Vercel project and set **Root Directory** to `frontend`.
+2. Add Environment Variables in Vercel Project Settings:
+   - `NEXT_PUBLIC_API_URL` — your deployed backend URL (e.g., `https://your-chatbot-backend.vercel.app`)
+   - `NEXT_PUBLIC_ENABLE_SOCKET` — `false` *(uses reliable REST requests on Vercel Serverless; set `true` if hosting backend on Render/Railway with WebSockets)*
+3. Deploy! Then ensure the backend's `CLIENT_URL` matches the live frontend URL.

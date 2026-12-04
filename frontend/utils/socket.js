@@ -1,11 +1,12 @@
 import { io } from 'socket.io-client';
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const SOCKET_ENABLED = process.env.NEXT_PUBLIC_ENABLE_SOCKET !== 'false';
 
 let socketInstance = null;
 
 export function getSocket(token) {
-  if (!token) return null;
+  if (!token || !SOCKET_ENABLED) return null;
 
   if (socketInstance && socketInstance.auth?.token === token) {
     if (!socketInstance.connected) {
@@ -22,7 +23,7 @@ export function getSocket(token) {
     auth: { token },
     transports: ['websocket', 'polling'],
     reconnection: true,
-    reconnectionAttempts: 5,
+    reconnectionAttempts: 3,
   });
 
   return socketInstance;
