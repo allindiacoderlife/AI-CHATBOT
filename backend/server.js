@@ -26,7 +26,27 @@ function getAllowedOrigins() {
   return list;
 }
 
-function createApp() {
+let initialized = false;
+let initPromise = null;
+
+async function ensureInitialized() {
+  if (initialized) return;
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        await connectDB();
+        await store.seedDefaultUsers();
+        initialized = true;
+      } catch (err) {
+        initPromise = null;
+        console.error('[Init] Initialization warning:', err.message);
+      }
+    })();
+  }
+  await initPromise;
+}
+
+function createApp({ initOnRequest = false } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   const origin = getAllowedOrigins();
@@ -41,6 +61,12 @@ function createApp() {
   app.use(express.json({ limit: '1mb' }));
   if (process.env.NODE_ENV !== 'test') {
     app.use(morgan('dev'));
+  }
+  if (initOnRequest) {
+    app.use(async (req, res, next) => {
+      await ensureInitialized();
+      next();
+    });
   }
   app.use('/api', apiLimiter);
 
@@ -111,4 +137,8 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, startServer };
+const vercelApp = createApp({ initOnRequest: true });
+vercelApp.createApp = createApp;
+vercelApp.startServer = startServer;
+
+module.exports = vercelApp;
