@@ -1,0 +1,92 @@
+require('dotenv').config();
+const http = require('http');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const { Server } = require('socket.io');
+
+const { connectDB, isMongoConnected } = require('./config/db');
+const store = require('./services/store');
+const { apiLimiter } = require('./middleware/rateLimiter');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const authRoutes = require('./routes/authRoutes');
+const chatRoutes = require('./routes/chatRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const { registerChatSocket } = require('./socket/chatSocket');
+
+function createApp() {
+  const app = express();
+  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:3000';
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: allowedOrigin === '*' ? true : [allowedOrigin, 'http://127.0.0.1:3000'],
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+  }
+  app.use('/api', apiLimiter);
+
+  app.get('/api/health', (req, res) => {
+    const aiMode = process.env.GROQ_API_KEY
+      ? 'groq'
+      : process.env.OPENAI_API_KEY
+      ? 'openai'
+      : 'local-assistant';
+
+    res.json({
+      status: 'ok',
+      storage: isMongoConnected() ? 'mongodb' : 'local-json',
+      aiMode,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use('/api/auth', authRoutes);
+  app.use('/api/chat', chatRoutes);
+  app.use('/api/admin', adminRoutes);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+async function startServer() {
+  await connectDB();
+  await store.seedDefaultUsers();
+
+  const app = createApp();
+  const server = http.createServer(app);
+
+  const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:3000';
+  const io = new Server(server, {
+    cors: {
+      origin: allowedOrigin === '*' ? true : [allowedOrigin, 'http://127.0.0.1:3000'],
+      credentials: true,
+    },
+  });
+
+  registerChatSocket(io);
+
+  const port = Number(process.env.PORT) || 5000;
+  server.listen(port, () => {
+    console.log(`[Server] AI Chatbot backend running on http://localhost:${port}`);
+  });
+
+  return { app, server, io };
+}
+
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error('[Server] Fatal startup error:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { createApp, startServer };
